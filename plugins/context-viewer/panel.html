@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Context Lens</title>
+<style>/* THEME */</style>
+</head>
+<body>
+<header>
+  <div class="row brand"><!-- LOGO --><strong>Context Lens</strong><span id="tag"></span>
+    <button id="pause" aria-label="暂停自动刷新" title="暂停自动刷新"><svg viewBox="0 0 20 20"><path d="M7 5v10M13 5v10"/></svg></button>
+    <button id="refresh" aria-label="立即刷新" title="立即刷新"><svg viewBox="0 0 20 20"><path d="M16 8a6.4 6.4 0 1 0 0 4M16 3v5h-5"/></svg></button>
+  </div>
+  <nav aria-label="查看统计"><button data-tab="overview" aria-current="page">总览</button><button data-tab="context">上下文</button><button data-tab="requests">请求</button><button data-tab="settings">设置</button></nav>
+</header>
+<div id="notice" role="status"></div>
+<main id="main"><div class="loading">正在连接本地会话…</div></main>
+<footer class="row"><span id="status">等待连接</span><span id="time"></span></footer>
+<script>/* DEMO */</script>
+<script>/* PANEL */</script>
+</body>
+</html>

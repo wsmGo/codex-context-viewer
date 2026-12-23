@@ -1,0 +1,37 @@
+# 本地构建、依赖和演示产物
+node_modules/
+coverage/
+build/
+.build/
+DerivedData/
+*.app/
+*.dSYM/
+*.dmg
+*.zip
+context-lens-demo.html
+.DS_Store
+._*
+
+# 本机会话、索引、调试记录
+.codex/
+sessions/
+archived_sessions/
+*.jsonl
+*.log
+*.sqlite*
+*.db
+*.db-wal
+*.db-shm
+
+# 私人配置、凭据和签名材料
+.env
+.env.*
+!.env.example
+auth.json
+.npmrc
+*.key
+*.pem
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "context_lens": {
+      "command": "node",
+      "args": ["./server.ts"],
+      "env_vars": ["CODEX_HOME"],
+      "cwd": "."
+    }
+  }
+}

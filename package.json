@@ -1,0 +1,13 @@
+{
+  "name": "codex-context-viewer",
+  "version": "0.3.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "本地分析 Codex 当前会话的上下文、配额快照与请求用量",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "preview": "node preview.ts"
+  }
+}

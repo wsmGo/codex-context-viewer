@@ -1,0 +1,17 @@
+{
+  "name": "context-viewer",
+  "version": "0.1.1",
+  "license": "MIT",
+  "description": "在侧边栏查看当前 Codex 会话的上下文、用量和配额快照。只读本地会话索引与日志。",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Context Lens",
+    "shortDescription": "上下文分析与额度监控",
+    "longDescription": "按请求查看上下文变化、缓存、额度快照和压缩记录，估算规则与技能目录占用。独立社区项目。",
+    "brandColor": "#087966",
+    "logo": "./icon.svg",
+    "composerIcon": "./icon.svg",
+    "defaultPrompt": ["打开当前会话的 Context Lens 面板"],
+    "category": "Developer Tools"
+  }
+}

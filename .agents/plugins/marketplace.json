@@ -1,0 +1,10 @@
+{
+  "name": "context-lens-local",
+  "interface": { "displayName": "Context Lens" },
+  "plugins": [{
+    "name": "context-viewer",
+    "source": { "source": "local", "path": "./plugins/context-viewer" },
+    "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+    "category": "Developer Tools"
+  }]
+}
