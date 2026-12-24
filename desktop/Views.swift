@@ -14,8 +14,16 @@ enum Page: String, CaseIterable {
 }
 
 @MainActor final class LensState: ObservableObject {
+    enum Refresh: String {
+        case idle = ""
+        case reading = "刷新中…"
+        case updated = "已刷新"
+        case unchanged = "暂无新数据"
+    }
     @Published var snapshot: Snapshot?
     @Published var error: String?
+    @Published var refresh = Refresh.idle
+    @Published var lastChecked: Date?
     @Published var trusted = false
     @Published var expanded = false
     @Published var page = Page.overview
@@ -50,11 +58,11 @@ private func duration(_ value: Int?) -> String {
     guard let value else { return "—" }
     return value < 1000 ? "\(value) ms" : String(format: "%.1f 秒", Double(value) / 1000)
 }
-private func resetLabel(_ quota: Report.Limit?) -> String {
+func resetLabel(_ quota: Report.Limit?) -> String {
     guard let quota else { return "未记录额度" }
     guard let reset = quota.reset else { return "重置时间未知" }
     let minutes = Int(ceil((reset / 1000 - Date.now.timeIntervalSince1970) / 60))
-    if minutes <= 0 { return "已到重置时间，等待新快照" }
+    if minutes <= 0 { return "等待 Codex 新请求更新额度" }
     let left =
         minutes > 1440
         ? "\(minutes/1440) 天 \(minutes%1440/60) 小时"
@@ -413,6 +421,8 @@ private struct Requests: View {
 
 struct Inspector: View {
     @ObservedObject var state: LensState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var refreshTurns = 0
     private var snapshot: Snapshot? { state.snapshot }
 
     private var sessionPicker: some View {
@@ -477,7 +487,15 @@ struct Inspector: View {
                 Image(systemName: "gauge.with.dots.needle.50percent").foregroundStyle(Theme.accent)
                 Text("Context Lens").font(.headline)
                 Spacer()
-                IconButton(symbol: "arrow.clockwise", title: "立即刷新") { state.action(.refresh) }
+                if state.refresh != .idle {
+                    Text(state.refresh.rawValue).font(.caption).foregroundStyle(Theme.accent).lineLimit(1)
+                }
+                IconButton(symbol: "arrow.clockwise", title: "立即刷新") {
+                    refreshTurns += 1
+                    state.action(.refresh)
+                }
+                .rotationEffect(.degrees(Double(refreshTurns) * 360))
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.55), value: refreshTurns)
                 IconButton(symbol: "chevron.up", title: "收起面板") { state.action(.toggle) }
                 IconButton(symbol: "xmark", title: "隐藏小窗，点菜单栏恢复") { state.action(.hide) }
             }
@@ -497,14 +515,34 @@ struct Inspector: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
             }.id((snapshot?.selected ?? "") + state.page.rawValue)
             Divider()
-            HStack {
-                Circle().fill(snapshot?.report?.active == true ? Color.green : Color.secondary).frame(
-                    width: 6, height: 6)
-                Text(snapshot?.report?.active == true ? "运行中" : "本机只读")
-                Spacer()
-                Text("最近请求 " + stamp(snapshot?.report?.at))
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    readStatus
+                    Spacer()
+                    checkedTime
+                    Spacer()
+                    Text("最近请求 " + stamp(snapshot?.report?.at))
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack { readStatus; Spacer(); checkedTime }
+                    Text("最近请求 " + stamp(snapshot?.report?.at))
+                }
             }.font(Theme.caption).foregroundStyle(.secondary)
         }.padding(.horizontal, Theme.inset).padding(.vertical, 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var readStatus: some View {
+        HStack(spacing: 4) {
+            Circle().fill(snapshot?.report?.active == true ? Color.green : Color.secondary)
+                .frame(width: 6, height: 6)
+            Text(snapshot?.report?.active == true ? "运行中" : "本机只读")
+        }
+    }
+
+    private var checkedTime: some View {
+        Text("最后检查 " + (state.lastChecked?.formatted(.dateTime.hour(.twoDigits(amPM: .omitted))
+            .minute(.twoDigits).second(.twoDigits)) ?? "—"))
+            .monospacedDigit().help("最近一次成功读取本地统计的时间，不会主动请求模型或额度。")
     }
 }

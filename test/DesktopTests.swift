@@ -27,7 +27,20 @@ import AppKit
               read -r first
               exec /bin/sleep 60
             fi
-            while read -r request; do echo '{"selected":"recovered"}'; done
+            i=0
+            while read -r request; do
+              i=$((i+1))
+              echo "$i" >> "$0.reads"
+              case "$i" in
+                1|2) echo '{"selected":"recovered"}' ;;
+                3|8) sleep 0.2; echo '{"selected":"stale"}' ;;
+                4|6) echo '{"selected":"latest"}' ;;
+                5) echo '{"error":"模拟读取失败"}' ;;
+                7) echo 'invalid' ;;
+                9) echo "$request" ;;
+                *) echo '{"error":"出现额外读取"}' ;;
+              esac
+            done
             """)
         let paths = NodeRuntime.candidates(home: home, override: override)
         precondition(paths == [
@@ -49,16 +62,54 @@ import AppKit
             }
             precondition(condition())
         }
-        lens.read()
+        lens.act(.refresh)
+        precondition(lens.state.refresh == .reading && lens.state.lastChecked == nil)
         wait(4) { lens.child != nil }
         let first = lens.child!
         let sent = Date()
         lens.read()
         wait(19) { lens.state.error?.contains("超时") == true && !first.isRunning }
         precondition(Date().timeIntervalSince(sent) > 14 && lens.child == nil)
+        precondition(lens.state.refresh == .idle && lens.state.lastChecked == nil)
         lens.read()
         wait(4) { lens.state.snapshot?.selected == "recovered" }
         precondition(lens.state.error == nil && lens.child !== first)
+        precondition(lens.state.refresh == .idle)
+        let firstCheck = lens.state.lastChecked!
+        lens.act(.refresh)
+        precondition(lens.state.refresh == .reading)
+        wait(2) { lens.state.refresh == .unchanged }
+        precondition(lens.state.lastChecked! > firstCheck)
+
+        // 自动读取刚发出，连点只补一次，不能把旧响应当成刷新结果。
+        lens.read()
+        lens.act(.refresh)
+        lens.act(.refresh)
+        lens.read()
+        wait(3) { lens.state.refresh == .updated }
+        precondition(lens.state.snapshot?.selected == "latest")
+        let reads = try String(contentsOfFile: override + ".reads", encoding: .utf8)
+        precondition(reads == "1\n2\n3\n4\n")
+        wait(4) { lens.state.refresh == .idle }
+        let lastSuccess = lens.state.lastChecked
+        lens.act(.refresh)
+        wait(2) { lens.state.error == "模拟读取失败" }
+        precondition(lens.state.refresh == .idle && lens.state.lastChecked == lastSuccess)
+        lens.act(.refresh)
+        wait(2) { lens.state.refresh == .updated }
+        precondition(lens.state.error == nil)
+        let recovered = lens.state.lastChecked
+        lens.act(.refresh)
+        wait(2) { lens.state.error?.contains("格式异常") == true }
+        precondition(lens.state.refresh == .idle && lens.state.lastChecked == recovered)
+        lens.act(.refresh)
+        lens.act(.select("target"))
+        wait(3) { lens.state.snapshot?.pinned == "target" }
+        precondition(lens.state.refresh == .updated && lens.state.error == nil)
+        let expired = Report.Limit(minutes: 300, percent: 80, reset: 1000, at: 1)
+        precondition(resetLabel(expired) == "等待 Codex 新请求更新额度")
+        precondition(resetLabel(nil) == "未记录额度")
+        print("手动刷新、无变化、自动读取时连点、检查时间、异常恢复、切换会话及过期额度通过")
         let probes = try String(contentsOfFile: override + ".probes", encoding: .utf8)
         precondition(probes == "probe\n")
         print("15 秒超时、终止、刷新重启与 Node.js 缓存通过")

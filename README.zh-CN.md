@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <a href="#安装"><img src="https://img.shields.io/badge/macOS-0.3.0-087966?style=flat-square" alt="macOS app 0.3.0"></a>
+  <a href="#安装"><img src="https://img.shields.io/badge/macOS-0.3.1-087966?style=flat-square" alt="macOS app 0.3.1"></a>
   <a href="plugins/context-viewer"><img src="https://img.shields.io/badge/Codex_plugin-0.1.1-5366b5?style=flat-square" alt="Codex plugin 0.1.1"></a>
   <img src="https://img.shields.io/badge/Node.js-22.18%2B-39734f?style=flat-square" alt="Node.js 22.18+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-545d68?style=flat-square" alt="MIT"></a>
@@ -118,6 +118,7 @@ codex plugin list -m context-lens-local --json
 | 点击、拖动胶囊 | 点击展开或收起，拖动后松手可吸附到窗口左侧或右侧。窄窗时自动避开标题栏。 |
 | 最近发送 | 默认跟随最近发送消息的桌面会话。只浏览历史对话或后台继续输出通常不会切换。旧日志缺少触发来源时可能判断不准。 |
 | 会话菜单与图钉 | 选择会话并固定，再点图钉恢复跟随。窗口位置和当前统计的会话分别控制。 |
+| 小窗右上角的刷新按钮 | 立即检查本地记录，显示「已刷新」或「暂无新数据」。「最后检查」记录成功读取的时间，「最近请求」记录会话用量更新时间。额度到期后，需等 Codex 的新请求写入快照。 |
 | 近 7 天 | 点击柱状图查看单日详情。范围为今天和之前六个本机自然日。仅统计 Codex 桌面端会话，不包含 Codex CLI 会话。 |
 | × 和菜单栏 | 点 × 隐藏，点菜单栏「显示小窗」可恢复。「移回窗口右上角」可重置位置，也可勾选「切换应用时仍显示」。退出应用后停止刷新。 |
 | 插件的「设置」 | 可切换主题、调整刷新间隔和提醒阈值。默认提醒阈值为 80%。顶部可暂停或手动刷新。设置只在本次面板打开期间保留。 |

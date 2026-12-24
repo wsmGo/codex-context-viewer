@@ -39,9 +39,9 @@ struct Placement: Equatable {
     }
 }
 
-struct Snapshot: Decodable {
-    struct Session: Decodable, Identifiable { let id, name: String }
-    struct Day: Decodable {
+struct Snapshot: Decodable, Equatable {
+    struct Session: Decodable, Equatable, Identifiable { let id, name: String }
+    struct Day: Decodable, Equatable {
         let date: String
         let input, output, cached: Int?
         let requests: Int
@@ -59,8 +59,8 @@ struct Snapshot: Decodable {
     var title: String? { threads?.first { $0.id == selected }?.name }
 }
 
-struct Report: Decodable {
-    struct Limit: Decodable {
+struct Report: Decodable, Equatable {
+    struct Limit: Decodable, Equatable {
         let minutes: Int
         let percent: Double
         let reset: Double?
@@ -70,20 +70,20 @@ struct Report: Decodable {
             return 100 - percent
         }
     }
-    struct Totals: Decodable { let input, output, cached: Int? }
-    struct Part: Decodable {
+    struct Totals: Decodable, Equatable { let input, output, cached: Int? }
+    struct Part: Decodable, Equatable {
         let key: String
         let tokens: Int
     }
-    struct Rank: Decodable {
+    struct Rank: Decodable, Equatable {
         let name: String
         let tokens: Int
     }
-    struct Compact: Decodable {
+    struct Compact: Decodable, Equatable {
         let at: Double
         let before, after: Int?
     }
-    struct Request: Decodable {
+    struct Request: Decodable, Equatable {
         let index, turn, used: Int
         let at: Double
         let input, output, cached, reasoning, delta: Int?

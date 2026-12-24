@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <a href="#installation"><img src="https://img.shields.io/badge/macOS-0.3.0-087966?style=flat-square" alt="macOS app 0.3.0"></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/macOS-0.3.1-087966?style=flat-square" alt="macOS app 0.3.1"></a>
   <a href="plugins/context-viewer"><img src="https://img.shields.io/badge/Codex_plugin-0.1.1-5366b5?style=flat-square" alt="Codex plugin 0.1.1"></a>
   <img src="https://img.shields.io/badge/Node.js-22.18%2B-39734f?style=flat-square" alt="Node.js 22.18+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-545d68?style=flat-square" alt="MIT"></a>
@@ -118,6 +118,7 @@ This registers a [local marketplace](https://developers.openai.com/codex/plugins
 | Capsule | Click to expand or collapse. Drag and release to dock on either side. Narrow windows place it below the title bar. |
 | **最近发送** · Latest sent | Follows the last desktop thread you sent a message to. Browsing an old thread or receiving background output normally leaves the selection unchanged. Older logs may lack trigger information. |
 | Session menu and pin | Select a thread to pin it. Click the pin again to resume following. Window position and thread selection are independent. |
+| Refresh in the macOS app | Check local records now. **已刷新** means the data changed and **暂无新数据** means it stayed the same. **最后检查** shows the last successful check. **最近请求** shows the last usage record. After a quota reset, the app waits for a new Codex request to record a snapshot. |
 | **近 7 天** · Last 7 days | Select a bar for daily totals. Totals cover today and the previous six local calendar days. Only Codex app sessions count. Codex CLI sessions are excluded. |
 | **×** and menu bar | Hide the window. Choose **显示小窗** to restore it or **移回窗口右上角** to reset its position. **切换应用时仍显示** keeps it visible outside the Codex app. Quit to stop polling. |
 | Plugin **设置** · Settings | Change theme, refresh interval, or warning threshold. The default warning is 80%. Pause or refresh from the header. Settings last until the panel closes. |

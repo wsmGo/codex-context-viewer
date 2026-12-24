@@ -85,6 +85,8 @@ enum NodeRuntime {
     private var input: FileHandle?
     private var awaiting = false
     private var responseTimeout: Timer?
+    private var queuedRefresh = false
+    private var feedbackTimer: Timer?
     private var pinned: String?
     private var requestPin: String?
     private let resources = Bundle.main.resourceURL!
@@ -267,15 +269,20 @@ enum NodeRuntime {
         sync()
     }
 
-    private func act(_ action: LensAction) {
+    func act(_ action: LensAction) {
         switch action {
         case .toggle: fold()
         case .hide:
             hidden = true
             sync()
-        case .refresh: read()
+        case .refresh:
+            feedbackTimer?.invalidate()
+            state.refresh = .reading
+            // 自动读取已经发出时，合并连点，在返回后立即补读最新日志。
+            if awaiting { queuedRefresh = true } else { read() }
         case .access: settings()
         case .select(let id):
+            if state.refresh != .reading { state.refresh = .idle }
             pinned = id
             read()
         case .dock(let side):
@@ -337,8 +344,7 @@ enum NodeRuntime {
             }
             DispatchQueue.main.async {
                 guard let owner = self, owner.child === task else { return }
-                owner.stopWorker()
-                owner.showError("统计服务未运行。请检查 Node.js 版本（需 22.18+），再点击刷新。")
+                owner.workerFailed("统计服务未运行。请检查 Node.js 版本（需 22.18+），再点击刷新。")
             }
         }
     }
@@ -358,6 +364,14 @@ enum NodeRuntime {
         if let task, task.isRunning { task.terminate() }
     }
 
+    private func workerFailed(_ message: String) {
+        stopWorker()
+        let retry = queuedRefresh
+        queuedRefresh = false
+        showError(message)
+        if retry { act(.refresh) }
+    }
+
     func read() {
         guard !awaiting, !locating else { return }
         guard let binary else { return locateNode() }
@@ -372,8 +386,7 @@ enum NodeRuntime {
             responseTimeout = Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] timer in
                 MainActor.assumeIsolated {
                     guard let self, self.awaiting, self.responseTimeout === timer else { return }
-                    self.stopWorker()
-                    self.showError("统计服务响应超时，下一次刷新将自动重启。")
+                    self.workerFailed("统计服务响应超时，下一次刷新将自动重启。")
                 }
             }
         } catch {
@@ -385,23 +398,37 @@ enum NodeRuntime {
 
     private func receive(_ line: Data) {
         finishRequest()
-        guard requestPin == pinned else {
+        guard requestPin == pinned && !queuedRefresh else {
+            queuedRefresh = false
             read()
             return
         }
         do {
             let data = try JSONDecoder().decode(Snapshot.self, from: line)
+            if let error = data.error {
+                showError(error)
+                return
+            }
+            state.lastChecked = Date()
+            if state.refresh == .reading {
+                state.refresh = data == state.snapshot ? .unchanged : .updated
+                feedbackTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.state.refresh = .idle }
+                }
+            }
             state.error = nil
             state.snapshot = data
             if let percent = data.report?.percent {
                 item.button?.title = String(format: " %.0f%%", percent)
             } else {
-                item.button?.title = data.error == nil ? " —" : " !"
+                item.button?.title = " —"
             }
             sync()
         } catch { showError("统计响应格式异常，请刷新。") }
     }
     private func showError(_ message: String) {
+        feedbackTimer?.invalidate()
+        state.refresh = .idle
         item.button?.title = " !"
         state.snapshot = nil
         state.error = message
@@ -410,6 +437,7 @@ enum NodeRuntime {
     func applicationWillTerminate(_ notification: Notification) {
         timer?.invalidate()
         tracking?.invalidate()
+        feedbackTimer?.invalidate()
         follower.detach()
         stopWorker()
     }
