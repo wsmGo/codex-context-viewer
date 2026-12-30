@@ -65,7 +65,7 @@ struct Report: Decodable, Equatable {
         let percent: Double
         let reset: Double?
         let at: Double
-        func remaining(at time: Double = Date.now.timeIntervalSince1970 * 1000) -> Double? {
+        func remaining(at time: Double) -> Double? {
             guard (0...100).contains(percent), reset.map({ $0 > time }) ?? true else { return nil }
             return 100 - percent
         }

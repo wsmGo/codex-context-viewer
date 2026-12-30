@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 // Finder 不加载终端的启动配置。版本管理器的 shim 和 worker 使用同一环境。
@@ -56,7 +57,14 @@ enum NodeRuntime {
     }
 }
 
-@MainActor final class Lens: NSObject, NSApplicationDelegate {
+protocol LoginService {
+    var status: SMAppService.Status { get }
+    func register() throws
+    func unregister() throws
+}
+extension SMAppService: LoginService {}
+
+@MainActor final class Lens: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let state = LensState()
     private let follower = WindowFollower()
     private lazy var capsule = LensPanel(
@@ -68,12 +76,16 @@ enum NodeRuntime {
     private let show = NSMenuItem(title: "显示小窗", action: #selector(toggle), keyEquivalent: "")
     private let size = NSMenuItem(title: "展开面板", action: #selector(fold), keyEquivalent: "")
     private let stick = NSMenuItem(title: "切换应用时仍显示", action: #selector(alwaysVisible), keyEquivalent: "")
+    let login = NSMenuItem(title: "登录时启动", action: #selector(toggleLogin), keyEquivalent: "")
+    let loginFailure = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let service: LoginService
+    private let defaults: UserDefaults
     private let access = NSMenuItem(title: "开启窗口跟随…", action: #selector(settings), keyEquivalent: "")
     private var hidden = false
     private var keepVisible = false
     private var manual = false
-    private var left = false
-    private var offset: CGFloat = 0
+    private(set) var left: Bool
+    private(set) var offset: CGFloat
     private var bounds: CGRect?
     private var lastPlacement: Placement?
     private var transition = 0
@@ -94,13 +106,71 @@ enum NodeRuntime {
         CommandLine.arguments.contains("--diagnostics") ? 120 : 0)
     private var lastStatus = ""
 
+    init(defaults: UserDefaults = .standard, service: LoginService = SMAppService.mainApp) {
+        self.defaults = defaults
+        self.service = service
+        left = defaults.bool(forKey: "dockLeft")
+        let saved = defaults.double(forKey: "dockOffset")
+        offset = saved.isFinite ? max(0, saved) : 0
+        super.init()
+        state.expanded = defaults.bool(forKey: "panelExpanded")
+        size.title = state.expanded ? "收起为胶囊" : "展开面板"
+    }
+
+    // 菜单每次打开都读取系统状态，以反映用户在系统设置中的变更。
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let status = service.status
+        login.state = status == .enabled ? .on : .off
+        login.title = status == .requiresApproval ? "登录时启动（需系统允许）…" : "登录时启动"
+    }
+
+    @objc private func toggleLogin() {
+        changeLogin(enabled: login.state != .on)
+    }
+
+    func changeLogin(enabled: Bool) {
+        loginFailure.isHidden = true
+        defer { menuNeedsUpdate(menu) }
+        do {
+            switch service.status {
+            case .enabled:
+                if !enabled { try service.unregister() }
+            // 首次注册时，系统可能还没有当前应用的登录项记录。
+            case .notRegistered, .notFound:
+                if enabled { try service.register() }
+            case .requiresApproval:
+                break
+            @unknown default:
+                throw CocoaError(.featureUnsupported)
+            }
+            if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        } catch {
+            // 登录项失败不阻塞小窗和统计进程的启动。
+            let failure = error as NSError
+            loginFailure.title = "登录项设置失败（\(failure.code)），请重试"
+            loginFailure.toolTip = failure.localizedDescription
+            loginFailure.isHidden = false
+            NSLog("Context Lens: 登录项设置失败 %@ %ld", failure.domain, failure.code)
+        }
+    }
+
+    func dock(left: Bool, offset: CGFloat) {
+        self.left = left
+        self.offset = max(0, offset)
+        defaults.set(left, forKey: "dockLeft")
+        defaults.set(Double(self.offset), forKey: "dockOffset")
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         item.button?.image = NSImage(
             systemSymbolName: "gauge.with.dots.needle.50percent", accessibilityDescription: "Context Lens")
         item.button?.title = " —"
         item.button?.toolTip = "Context Lens · 上下文占用"
         menu.addItem(withTitle: "Context Lens", action: nil, keyEquivalent: "")
-        for entry in [show, size, stick, access] {
+        menu.delegate = self
+        loginFailure.isEnabled = false
+        loginFailure.isHidden = true
+        for entry in [show, size, stick, login, loginFailure, access] {
             entry.target = self
             menu.addItem(entry)
         }
@@ -111,12 +181,15 @@ enum NodeRuntime {
         menu.autoenablesItems = false
         menu.items.first?.isEnabled = false
         item.menu = menu
+        if CommandLine.arguments.contains("--enable-login-item") { changeLogin(enabled: true) }
+        if CommandLine.arguments.contains("--diagnostics") {
+            NSLog("Context Lens: 登录项状态 %ld", service.status.rawValue)
+        }
         state.action = { [weak self] action in self?.act(action) }
         capsule.clicked = { [weak self] in self?.fold() }
         capsule.dropped = { [weak self] point in
             guard let self, let bounds = self.bounds else { return }
-            self.left = point.x < bounds.midX
-            self.offset = max(0, bounds.maxY - point.y - 63)
+            self.dock(left: point.x < bounds.midX, offset: bounds.maxY - point.y - 63)
             self.sync()
         }
         inspector.escape = { [weak self] in self?.fold() }
@@ -156,7 +229,8 @@ enum NodeRuntime {
         }
     }
 
-    @objc private func changed() {
+    @objc func changed(_ notification: Notification) {
+        if notification.name == NSWorkspace.didWakeNotification { read() }
         manual = false
         sync()
     }
@@ -233,6 +307,7 @@ enum NodeRuntime {
             manual = true
         }
         state.expanded.toggle()
+        defaults.set(state.expanded, forKey: "panelExpanded")
         size.title = state.expanded ? "收起为胶囊" : "展开面板"
         if state.expanded, inspector.isVisible { inspector.orderOut(nil) }
         if !state.expanded {
@@ -255,8 +330,7 @@ enum NodeRuntime {
         sync()
     }
     @objc private func reset() {
-        left = false
-        offset = 0
+        dock(left: false, offset: 0)
         hidden = false
         manual = true
         sync()
@@ -286,8 +360,7 @@ enum NodeRuntime {
             pinned = id
             read()
         case .dock(let side):
-            left = side
-            offset = 0
+            dock(left: side, offset: 0)
             sync()
         case .reset: reset()
         }
@@ -373,6 +446,8 @@ enum NodeRuntime {
     }
 
     func read() {
+        // 额度倒计时独立于日志变化和读取结果，唤醒时也要立即隐藏过期值。
+        state.quotaTimeMs = Date.now.timeIntervalSince1970 * 1000
         guard !awaiting, !locating else { return }
         guard let binary else { return locateNode() }
         do {

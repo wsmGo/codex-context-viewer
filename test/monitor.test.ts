@@ -24,6 +24,20 @@ const usage = (time: number, input: number) =>
     },
   }) + '\n'
 
+const quota = (time: number, percent: number, id = 'codex') =>
+  JSON.stringify({
+    type: 'event_msg',
+    timestamp: at(time),
+    payload: {
+      type: 'token_count',
+      rate_limits: {
+        limit_id: id,
+        primary: { window_minutes: 300, used_percent: percent },
+        secondary: { window_minutes: 10080, used_percent: 74 },
+      },
+    },
+  }) + '\n'
+
 function fixture(anchor: string | null = key(1)) {
   const home = mkdtempSync(join(tmpdir(), 'lens-window-'))
   const dir = join(home, 'sessions', '2026', '01', '01')
@@ -100,6 +114,45 @@ test('自动跟随按发起消息的时间排序，后台继续运行不抢占�
   )
 })
 
+test('额度按快照时间跨会话更新，固定会话、后台追加和缓存命中不改变上下文归属', (t) => {
+  const { db, monitor, add } = fixture()
+  t.after(() => db.close())
+  add(1, now, sent(now - 3000) + usage(now - 2000, 60) + quota(now - 2000, 18))
+  const background = add(2, now - 4000, sent(now - 5000) + usage(now - 4000, 120) + quota(now - 1000, 15))
+  const current = monitor.read()
+  assert.equal(current.selected, key(1))
+  assert.equal(current.report?.used, 70)
+  assert.equal(current.report?.at, now - 2000)
+  assert.deepEqual(current.report?.limits.map((q) => [q.minutes, q.percent, q.at]), [
+    [300, 15, now - 1000],
+    [10080, 74, now - 1000],
+  ])
+  assert.deepEqual(monitor.read(key(1)).report?.limits, current.report?.limits)
+  appendFileSync(background, quota(now, 20) + quota(now + 1, 80, 'other'))
+  const pinned = monitor.read(key(1))
+  assert.equal(pinned.report?.used, 70)
+  assert.equal(pinned.report?.limits[0].percent, 20)
+  assert.equal(monitor.read(key(2)).report?.used, 130)
+  db.prepare('UPDATE threads SET archived=1 WHERE id=?').run(key(2))
+  assert.equal(monitor.read().report?.limits[0].percent, 18)
+})
+
+test('自然日统计起点之前仍在七天内的额度可用，不把旧请求计入图表', (t) => {
+  const noon = new Date(2026, 0, 10, 12).getTime()
+  t.mock.timers.enable({ apis: ['Date'], now: noon })
+  const { db, monitor, add } = fixture()
+  t.after(() => db.close())
+  const start = new Date(noon)
+  start.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() - 6)
+  const before = start.getTime() - 1
+  add(1, noon, sent(noon) + usage(noon, 60))
+  add(2, before, sent(before) + usage(before, 120) + quota(before, 30))
+  const result = monitor.read()
+  assert.equal(result.report?.limits[1].at, before)
+  assert.equal(result.week.reduce((sum, day) => sum + day.requests, 0), 1)
+})
+
 test('跨日统计按本地自然日计算，七天前和未来日期不进入汇总，空白日为零', (t) => {
   const { db, monitor, add } = fixture()
   t.after(() => db.close())
@@ -149,13 +202,14 @@ test('仅当前账号的桌面用户会话参与统计，不输出原始消息�
     'creator_account_id=NULL',
   ]
   exclusions.forEach((field, index) => {
-    add(index + 2, now, sent(now) + usage(now, 900), 'PRIVATE_NAME')
+    add(index + 2, now, sent(now) + usage(now, 900) + quota(now, 42), 'PRIVATE_NAME')
     db.prepare('UPDATE threads SET ' + field + ' WHERE id=?').run(key(index + 2))
   })
   const report = monitor.read()
   assert.deepEqual(report.threads, [{ id: key(1), name: '会话 000001' }])
   assert.doesNotMatch(JSON.stringify(report), /PRIVATE|account|person/)
   assert.equal(report.week[6].input, 50)
+  assert.deepEqual(report.report?.limits, [])
   assert.equal(monitor.read(key(2)).selected, null)
   assert.equal(monitor.read(key(2)).report, null)
   assert.throws(() => monitor.read('../state_5.sqlite'), /ID/)

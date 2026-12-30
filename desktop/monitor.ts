@@ -13,6 +13,7 @@ type Summary = {
   size: number
   mtime: number
   sent: number | null
+  limits: Report['limits']
   days: Day[]
   partial: boolean
 }
@@ -121,7 +122,9 @@ export class Monitor {
   read(pinned: string | null = null) {
     if (pinned !== null && !isId(pinned)) throw new SessionError('会话 ID 无效。')
     const { start, days } = calendar()
-    const scope = this.list(pinned, start)
+    // 7 天额度可能在统计图第一个自然日之前写入，仍未到重置时间。
+    const scanStart = Math.min(start, Date.now() - 10080 * 60_000)
+    const scope = this.list(pinned, scanStart)
     const rows = scope.rows
     const summaries = new Map<string, Summary>()
     let limited = scope.limited
@@ -140,6 +143,7 @@ export class Monitor {
           size,
           mtime,
           sent: report.lastSentAt,
+          limits: report.limits,
           days: report.days.filter((day) => days.has(day.date)),
           partial: report.partialHistory || report.invalid > 0 || report.pending,
         })
@@ -155,7 +159,7 @@ export class Monitor {
     const until = performance.now() + 250
     let coldReads = 0
     for (const row of rows) {
-      if (row.updated < start && row.id !== pinned && latest !== null) continue
+      if (row.updated < scanStart && row.id !== pinned && latest !== null) continue
       const cached = this.summaries.get(row.id)
       let current: Report | null = null
       if (row.id !== pinned && cached && unchanged(cached, row)) {
@@ -185,8 +189,17 @@ export class Monitor {
     let report = pinned ? pinnedReport : latestReport
     if (picked && !report && summaries.has(picked.id)) report = sample(picked)
     this.summaries = summaries
+    // 取同一账号、用户下最新的整份额度快照，不拼接不同重置周期的数据。
+    let limits: Report['limits'] = []
     for (const summary of summaries.values()) {
       if (summary.partial) limited = true
+      const snapshot = summary.limits
+      if (
+        snapshot.some((q) => q.minutes === 300 || q.minutes === 10080) &&
+        (!limits.length || snapshot[0].at > limits[0].at)
+      ) {
+        limits = snapshot
+      }
       for (const sample of summary.days) {
         const target = days.get(sample.date)
         if (!target) continue
@@ -201,6 +214,7 @@ export class Monitor {
         target.requests += sample.requests
       }
     }
+    if (report) report = { ...report, limits }
     const threads = rows.map(({ id, name }) => ({
       id,
       name: name?.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() || '会话 ' + id.slice(-6),

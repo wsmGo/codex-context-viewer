@@ -24,6 +24,7 @@ enum Page: String, CaseIterable {
     @Published var error: String?
     @Published var refresh = Refresh.idle
     @Published var lastChecked: Date?
+    @Published var quotaTimeMs = Date.now.timeIntervalSince1970 * 1000
     @Published var trusted = false
     @Published var expanded = false
     @Published var page = Page.overview
@@ -58,10 +59,10 @@ private func duration(_ value: Int?) -> String {
     guard let value else { return "—" }
     return value < 1000 ? "\(value) ms" : String(format: "%.1f 秒", Double(value) / 1000)
 }
-func resetLabel(_ quota: Report.Limit?) -> String {
+func resetLabel(_ quota: Report.Limit?, at timeMs: Double) -> String {
     guard let quota else { return "未记录额度" }
     guard let reset = quota.reset else { return "重置时间未知" }
-    let minutes = Int(ceil((reset / 1000 - Date.now.timeIntervalSince1970) / 60))
+    let minutes = Int(ceil((reset - timeMs) / 60_000))
     if minutes <= 0 { return "等待 Codex 新请求更新额度" }
     let left =
         minutes > 1440
@@ -90,6 +91,7 @@ struct LensCapsule: View {
     @State private var hover = false
     var body: some View {
         let report = state.snapshot?.report
+        let now = state.quotaTimeMs
         Button {
             state.action(.toggle)
         } label: {
@@ -98,7 +100,7 @@ struct LensCapsule: View {
                 Text(pct(report?.percent)).font(Theme.number)
                 Divider().frame(height: 12)
                 ForEach([300, 10080], id: \.self) { period in
-                    let left = report?.quota(period)?.remaining()
+                    let left = report?.quota(period)?.remaining(at: now)
                     HStack(spacing: 3) {
                         Text(period == 300 ? "5h" : "7d").foregroundStyle(.secondary).font(.caption)
                         Text(pct(left)).foregroundStyle((left ?? 100) < 15 ? Color.orange : .primary).font(
@@ -119,7 +121,7 @@ struct LensCapsule: View {
         .buttonStyle(.plain).onHover { hover = $0 }
         .help("上下文占用 \(pct(report?.percent,1)) · 5 小时与 7 天剩余额度\n点按展开或收起，拖动吸附到窗口边缘")
         .accessibilityLabel(
-            "上下文占用 \(pct(report?.percent))，5 小时剩余 \(pct(report?.quota(300)?.remaining()))，7 天剩余 \(pct(report?.quota(10080)?.remaining()))"
+            "上下文占用 \(pct(report?.percent))，5 小时剩余 \(pct(report?.quota(300)?.remaining(at: now)))，7 天剩余 \(pct(report?.quota(10080)?.remaining(at: now)))"
         )
         .contextMenu {
             Button("吸附左侧") { state.action(.dock(true)) }
@@ -173,6 +175,7 @@ private struct GaugeBar: View {
 
 private struct Overview: View {
     let report: Report
+    let quotaTimeMs: Double
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.gap) {
             HStack {
@@ -206,7 +209,7 @@ private struct Overview: View {
             }
             ForEach([300, 10080], id: \.self) { period in
                 let quota = report.quota(period)
-                let value = quota?.remaining()
+                let value = quota?.remaining(at: quotaTimeMs)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(period == 300 ? "5 小时" : "7 天").frame(width: 45, alignment: .leading)
@@ -215,7 +218,7 @@ private struct Overview: View {
                             tint: (value ?? 100) < 15 ? .orange : period == 300 ? Theme.accent : Theme.secondary)
                         Text(pct(value, 1)).font(Theme.number).frame(minWidth: 47, alignment: .trailing)
                     }
-                    Text(resetLabel(quota)).foregroundStyle(.secondary).font(.caption)
+                    Text(resetLabel(quota, at: quotaTimeMs)).foregroundStyle(.secondary).font(.caption)
                 }
             }
             Divider()
@@ -468,7 +471,7 @@ struct Inspector: View {
                     Text("日志不完整，当前仅显示可核实的记录。").font(.caption).foregroundStyle(.orange)
                 }
                 switch state.page {
-                case .overview: Overview(report: report)
+                case .overview: Overview(report: report, quotaTimeMs: state.quotaTimeMs)
                 case .context: Breakdown(report: report)
                 case .requests: Requests(report: report)
                 case .week: Text("尚无用量记录")

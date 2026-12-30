@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <a href="#installation"><img src="https://img.shields.io/badge/macOS-0.3.1-087966?style=flat-square" alt="macOS app 0.3.1"></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/macOS-0.3.3-087966?style=flat-square" alt="macOS app 0.3.3"></a>
   <a href="plugins/context-viewer"><img src="https://img.shields.io/badge/Codex_plugin-0.1.1-5366b5?style=flat-square" alt="Codex plugin 0.1.1"></a>
   <img src="https://img.shields.io/badge/Node.js-22.18%2B-39734f?style=flat-square" alt="Node.js 22.18+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-545d68?style=flat-square" alt="MIT"></a>
@@ -120,13 +120,14 @@ This registers a [local marketplace](https://developers.openai.com/codex/plugins
 | Session menu and pin | Select a thread to pin it. Click the pin again to resume following. Window position and thread selection are independent. |
 | Refresh in the macOS app | Check local records now. **已刷新** means the data changed and **暂无新数据** means it stayed the same. **最后检查** shows the last successful check. **最近请求** shows the last usage record. After a quota reset, the app waits for a new Codex request to record a snapshot. |
 | **近 7 天** · Last 7 days | Select a bar for daily totals. Totals cover today and the previous six local calendar days. Only Codex app sessions count. Codex CLI sessions are excluded. |
+| **登录时启动** · Open at login | Off by default. Enable it in the menu bar to start Context Lens when you sign in to macOS. If prompted, approve it in System Settings → General → Login Items. The window appears when Codex is in front and hides when you switch apps. It restores its docked side, vertical offset, and expanded or collapsed state. |
 | **×** and menu bar | Hide the window. Choose **显示小窗** to restore it or **移回窗口右上角** to reset its position. **切换应用时仍显示** keeps it visible outside the Codex app. Quit to stop polling. |
 | Plugin **设置** · Settings | Change theme, refresh interval, or warning threshold. The default warning is 80%. Pause or refresh from the header. Settings last until the panel closes. |
 
 ### Reading the numbers
 
 - **Context** uses the latest request's `total_tokens` divided by the reported `model_context_window`. An 80% warning does not predict when Codex will compact.
-- **Quota** is the most recent primary account snapshot in that thread. It can lag activity in other chats. Expired readings wait for a new snapshot. A dash indicates unavailable data.
+- **Quota** in the macOS app uses the latest primary quota snapshot across local desktop threads for the same account and user, subject to the weekly thread limit below. Context and requests still follow the pinned thread. The app checks countdowns every 5 seconds and on wake. After a reset, the expired value shows a dash until Codex records a new snapshot. The plugin panel reads only its current thread.
 - **Cache hit rate** is cached input divided by total input. Input includes cached tokens. Output includes reasoning tokens. First-token latency and duration come from the last completed turn.
 - **Category sizes** are estimates from visible UTF-8 bytes divided by 3.5, scaled down if necessary. The remaining difference is unclassified. A skill entry measures catalog text. Its execution can appear under tools or conversation. Repeated entries may be catalog updates.
 - **Weekly coverage** includes up to 128 unarchived desktop user threads for the same account and user, prioritizing pinned and recently updated threads. Missing identity data limits the app to its starting thread. Initial batches and unreadable logs can yield partial totals. Identical consecutive usage records may merge when cumulative counts are missing.
@@ -135,7 +136,7 @@ These readings help diagnose usage. They cannot establish charges or exact token
 
 ## Privacy and permissions
 
-Context Lens reads the local session index and logs under `$CODEX_HOME`, normally `~/.codex`. The native worker communicates over pipes. It makes no model requests, opens no network listener, and adds no login item. The plugin uses local stdio. Invoking it in chat shares a usage summary with the host. See [data handling and private reporting](SECURITY.md) before sharing screenshots or reporting a bug.
+Context Lens reads the local session index and logs under `$CODEX_HOME`, normally `~/.codex`. The native worker communicates over pipes. It makes no model requests and opens no network listener. Login launch is optional. The plugin uses local stdio. Invoking it in chat shares a usage summary with the host. See [data handling and private reporting](SECURITY.md) before sharing screenshots or reporting a bug.
 
 **Accessibility is optional and broad.** The window follower only queries the active Codex app window, its position, size, and minimized state, and listens for window changes. It does not use Accessibility to read messages, type, or control the Codex app. You can revoke access in System Settings.
 

@@ -14,7 +14,9 @@ By default the tools look under `~/.codex`. A process with `CODEX_HOME` set uses
 | `sessions/YYYY/MM/DD/rollout-*.jsonl` | In-memory parsing of usage, timing, quota snapshots and message or tool text for size estimates. If the index has no matching record, the plugin can look up that thread's log by date and ID. |
 | macOS Accessibility | Optional window tracking. Context Lens checks the position, size and minimized state of the Codex app window (`com.openai.codex`) and observes changes. It does not use this permission to read the conversation or send input. |
 
-The app and plugin do not modify the session logs or read the login credential file. They do not run a network listener or send telemetry. The macOS app polls even when its panel is hidden. Quit from the menu bar to stop it. It remembers whether the permission prompt has been shown.
+The app and plugin do not modify the session logs or read the login credential file. They do not run a network listener or send telemetry. The macOS app polls even when its panel is hidden. Quit from the menu bar to stop it. It stores the window's docked side, vertical offset, expanded state and whether it has shown the permission prompt in local preferences.
+
+Open at login is off by default. The menu bar switch or the explicit launch argument `--enable-login-item` registers the app with macOS for the current user. Turn it off from the same menu or in System Settings. No separate startup agent is installed.
 
 ### What can be visible
 
@@ -38,7 +40,9 @@ Use **Security → Report a vulnerability** on GitHub if available. Otherwise op
 | `sessions/YYYY/MM/DD/rollout-*.jsonl` | 在内存中解析用量、耗时和额度快照，并读取消息与工具文本以估算占用。索引没有对应记录时，插件可按日期和会话 ID 查找该会话的日志。 |
 | macOS 辅助功能 | 可选的窗口跟随权限。小窗查询 Codex 桌面端（`com.openai.codex`）的窗口位置、尺寸、最小化状态并监听变化，不通过该权限读取会话或模拟输入。 |
 
-小窗和插件不修改会话日志、不读取登录凭据文件、不监听网络端口、不发送遥测数据。隐藏小窗后统计仍会刷新，从菜单栏退出可停止运行。应用会记住是否已显示过权限提示。
+小窗和插件不修改会话日志、不读取登录凭据文件、不监听网络端口、不发送遥测数据。隐藏小窗后统计仍会刷新，从菜单栏退出可停止运行。应用在本机偏好设置中保存吸附方向、垂直偏移、展开状态和是否已显示过权限提示。
+
+登录自启默认关闭。通过菜单栏开启或显式传入启动参数 `--enable-login-item` 时，应用会注册为当前用户的 macOS 登录项。可在同一菜单或系统设置中关闭，不安装额外启动服务。
 
 ### 可能展示的信息
 
